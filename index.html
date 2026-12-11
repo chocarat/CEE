@@ -40,16 +40,16 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.1',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
+const VERSION='0.2',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
 const TITULO='CERTIFICADO DE EFICIENCIA ENERGÉTICA';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const L={via:['CL','AV','PZ','PS','CM','CR','UR','TR','RD','Otra'],
- inmueble:['Vivienda unifamiliar','Vivienda en bloque','Edificio completo','Local / terciario'],
- usos:['Residencial vivienda','Residencial privado con locales comerciales','Administrativo','Comercial','Docente','Sanitario','Otros']};
+ tipo:['Edificio residencial completo','Pequeño terciario','Vivienda individual dentro de edificio']};
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hoy=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const capFoto=(im,i)=>im.pie||(i===0?'Fachada principal':'Fotografía '+(i+1));
 let S,view={name:'home'},T;
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('cee',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
@@ -67,33 +67,34 @@ function render(){
 }
 const dirCorta=e=>[[e.tipoVia,e.via].filter(Boolean).join(' '),e.numero].filter(Boolean).join(', ');
 const dirLarga=e=>{const a=dirCorta(e)+(e.piso?' ('+e.piso+')':'');const b=[e.cp,e.poblacion].filter(Boolean).join(' ')+(e.provincia?' ('+e.provincia+')':'');return [a,b].filter(Boolean).join(' - ')};
+const dirPet=e=>[e.tdir,[e.tcp,e.tpob].filter(Boolean).join(' ')+(e.tprov?' ('+e.tprov+')':'')].map(s=>(s||'').trim()).filter(Boolean).join(' - ');
 function vHome(){
   let h=`<button class="big" onclick="nuevoCEE()">+ CEE</button><label style="display:block;text-align:center;background:#e3e8ef;color:${VERDE};padding:13px;border-radius:8px;margin:4px 0">📥 Importar CEE desde archivo<input type="file" accept=".json,application/json" multiple hidden onchange="importarCEE(this)"></label><div style="height:12px"></div>`;
   if(!S.cees.length)h+='<p class="mut">Crea tu primer CEE y revisa antes los Ajustes (⚙): estudio, técnico, logo y formato.</p>';
   S.cees.forEach(e=>{
-    h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nombre)'}</h3><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${esc(e.titular)}</div>
+    h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nº de expediente)'}</h3><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${esc(e.tipo)}${e.titular?' · '+esc(e.titular):''}</div>
     <button onclick="go('cee','${e.id}')">Datos generales</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
   return h}
-const fl=(k,l,x={})=>{const e=C(),t='o',id=x.list?'dl_'+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="${t}" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
+const fl=(k,l,x={})=>{const e=C(),id=x.list?'dl_'+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" data-t="o" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
-function planoUI(){const e=C(),im=e.plano;return `<div style="margin:8px 0"><b>Plano de situación (captura de Catastro, etc.)</b>${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar':'Añadir'),'',"setImg('plano',this)")}</div></div>`}
-function fachadasUI(){const e=C();return `<div style="margin:12px 0 0;padding-top:10px;border-top:1px solid #eee"><b>Fotografías (fachadas, etc.)</b>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" value="${esc(im.pie)}" placeholder="Pie (p. ej. Fachada principal)" oninput="C().fachadas[${i}].pie=this.value;save()"><button class="red" onclick="delFach(${i})">✕ Quitar</button></div></div>`).join('')}<div>${btnFile('🖼 Añadir fotos','multiple',"addFach(this)")}</div></div>`}
+function planoUI(){const e=C(),im=e.plano;return `<div style="margin:8px 0">${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar plano':'Añadir plano'),'',"setImg('plano',this)")}</div></div>`}
+function fachadasUI(){const e=C();return `<div>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" value="${esc(im.pie)}" placeholder="${esc(capFoto({},i))}" oninput="C().fachadas[${i}].pie=this.value;save()"><button class="sec" onclick="moveFach(${i},-1)">↑</button><button class="sec" onclick="moveFach(${i},1)">↓</button><button class="red" onclick="delFach(${i})">✕</button></div></div>`).join('')}<div>${btnFile('📷 Hacer foto','capture="environment"',"addFach(this)")}${btnFile('🖼 Galería','multiple',"addFach(this)")}</div><p class="mut">La primera foto es la fachada principal.</p></div>`}
 function vCEE(){const e=C();
-  return `<div class="card"><h3>Identificación</h3>
-  ${fl('nombre','Expediente / nombre (para nombrar archivos)')}
+  return `<div class="card"><h3>Expediente</h3>${fl('nombre','Nº de expediente')}</div>
+  <div class="card"><h3>Peticionario</h3>
+  ${fl('titular','Nombre / razón social')}
+  <div class="grid2">${fl('nif','CIF/NIF')}${fl('ttel','Teléfono')}</div>${fl('temail','Email')}
+  <div class="sub">Dirección del peticionario</div>
+  ${fl('tdir','Dirección')}
+  <div class="grid2">${fl('tcp','Código postal')}${fl('tpob','Población')}</div>${fl('tprov','Provincia')}</div>
+  <div class="card"><h3>Edificio / elemento objeto del certificado</h3>
   <div class="grid2">${fl('tipoVia','Tipo de vía',{list:L.via})}${fl('numero','Número')}</div>${fl('via','Vía')}
-  <div class="grid2">${fl('piso','Piso / letra')}${fl('cp','Código postal')}</div>
+  <div class="grid2">${fl('piso','Piso / puerta')}${fl('cp','Código postal')}</div>
   <div class="grid2">${fl('poblacion','Población')}${fl('provincia','Provincia')}</div>
-  ${fl('refCat','Referencia catastral')}</div>
-  <div class="card"><h3>Titular / solicitante</h3>
-  ${fl('titular','Titular')}
-  <div class="grid2">${fl('nif','CIF/NIF')}${fl('tdir','Dirección')}</div>
-  <div class="grid2">${fl('ttel','Teléfono')}${fl('temail','Email')}</div></div>
-  <div class="card"><h3>Inmueble</h3>
-  ${fl('tipoInm','Tipo de inmueble',{list:L.inmueble})}${fl('usos','Uso',{list:L.usos})}
-  <div class="grid2">${fl('anio','Año de construcción',{type:'number'})}${fl('plantas','Nº de plantas',{type:'number'})}</div>
-  <div class="grid2">${fl('supUtil','Superficie útil habitable (m²)',{type:'number'})}${fl('supConstruida','Superficie construida (m²)',{type:'number'})}</div></div>
-  <div class="card"><h3>Imágenes</h3>${planoUI()}${fachadasUI()}</div>
+  ${fl('refCat','Referencia catastral')}
+  <label>Tipo</label><select data-t="o" data-k="tipo"><option value=""></option>${L.tipo.map(v=>`<option ${e.tipo===v?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div class="card"><h3>Plano de situación</h3>${planoUI()}</div>
+  <div class="card"><h3>Fotografías</h3>${fachadasUI()}</div>
   <div class="card"><h3>Firma del certificado</h3><div class="grid2">${fl('firmaLugar','Lugar',{ph:(S.studio.tec||{}).pob||'Población'})}${fl('firmaFecha','Fecha',{type:'date'})}</div><p class="mut">Si dejas el lugar vacío se usa la población del técnico (Ajustes). Si dejas la fecha vacía se usa la del día en que generes el Word.</p></div>
   <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
   <h3 style="margin-top:14px">Logos de este CEE (cabecera, derecha)</h3>${e.logos.map((l,i)=>`<div class="lg"><img src="${l.data}"><button class="red" onclick="delLogo(${i})">✕</button></div>`).join('')}
@@ -115,7 +116,7 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <label>Alto máximo de cada foto (cm)</label><input type="number" step="0.5" min="4" max="22" data-t="f" data-k="alto" value="${esc(f.alto)}"></div>
   <div class="card"><h3>Carpeta de guardado</h3>${hasDir?`<p class="mut">${DIR?'Carpeta actual: <b>'+esc(DIR.name)+'</b>. Los Word se guardan aquí automáticamente.':'Sin carpeta elegida: los Word se descargan.'}</p>
   <button onclick="elegirCarpeta()">📁 ${DIR?'Cambiar carpeta':'Elegir o crear carpeta'}</button>${DIR?'<button class="sec" onclick="quitarCarpeta()">Quitar</button>':''}
-  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por CEE (nombre del expediente)</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por CEE (nº de expediente)</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
   <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «cee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('cee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>CEE · Toma de datos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
@@ -130,6 +131,7 @@ async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await
 function delImg(k){delete C()[k];save();render()}
 async function addFach(inp){try{for(const f of inp.files){const r=await reduce(f,1600,'image/jpeg');r.pie='';C().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
 function delFach(i){C().fachadas.splice(i,1);save();render()}
+function moveFach(i,d){const f=C().fachadas,j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
 async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await reduce(f,500,'image/png');S.studio.logo=r.data;S.studio.lw=r.w;S.studio.lh=r.h;save();render()}
 async function addLogos(inp){try{for(const f of inp.files){const r=await reduce(f,500,'image/png');C().logos.push(r)}}catch(e){alert('Error con el logo: '+e.message)}inp.value='';save();render()}
 function delLogo(i){C().logos.splice(i,1);save();render()}
@@ -192,29 +194,26 @@ async function generar0(e,dirOk){
   const table=(rows,cols,b)=>new d.Table({width:{size:W,type:d.WidthType.DXA},columnWidths:cols,borders:b||borders,rows});
   const title=(t,brk)=>new d.Paragraph({pageBreakBefore:!!brk,keepNext:true,spacing:{before:240,after:100},shading:{type:d.ShadingType.CLEAR,fill,color:'auto'},children:[tx(' '+t,{b:true,s:sz+2,c:fc})]});
   const kids=[];const c1=2700;
-  const kvRows=ps=>table(ps.map(([k,v,j])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{after:0,al:j?AL.JUSTIFIED:undefined}),W-c1)])),[c1,W-c1]);
+  const kvRows=ps=>table(ps.map(([k,v])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{after:0}),W-c1)])),[c1,W-c1]);
   const kv=(titulo,pairs)=>{const ps=pairs.filter(p=>p[1]!==undefined&&p[1]!==null&&String(p[1]).trim()!=='');if(!ps.length)return;kids.push(title(titulo));kids.push(kvRows(ps))};
-  const num=(v,u)=>String(v||'').trim()===''?'':String(v).replace('.',',')+(u?' '+u:'');
-  const cab=[['EXPEDIENTE',e.nombre],['TITULAR / SOLICITANTE',e.titular]].filter(p=>p[1]);
+  const cab=[['Nº DE EXPEDIENTE',e.nombre],['PETICIONARIO',e.titular]].filter(p=>p[1]);
   if(cab.length)kids.push(table(cab.map(([k,v])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{b:true,after:0}),W-c1)])),[c1,W-c1]));
-  kv('IDENTIFICACIÓN',[['Referencia catastral',e.refCat],['Dirección',dirLarga(e)]]);
-  kv('TITULAR / SOLICITANTE',[['Titular',e.titular],['CIF/NIF',e.nif],['Dirección',e.tdir],['Teléfono',e.ttel],['Email',e.temail]]);
-  kv('INMUEBLE',[['Tipo de inmueble',e.tipoInm],['Uso',e.usos],['Año de construcción',num(e.anio)],['Nº de plantas',num(e.plantas)],['Superficie útil habitable',num(e.supUtil,'m²')],['Superficie construida',num(e.supConstruida,'m²')]]);
+  kv('DATOS DEL PETICIONARIO',[['Nombre / razón social',e.titular],['CIF/NIF',e.nif],['Dirección',dirPet(e)],['Teléfono',e.ttel],['Email',e.temail]]);
+  kv('EDIFICIO / ELEMENTO OBJETO DEL CERTIFICADO',[['Dirección',dirLarga(e)],['Referencia catastral',e.refCat],['Tipo',e.tipo]]);
   kv('TÉCNICO CERTIFICADOR',[['Técnico',tc.nombre],['CIF/NIF',tc.nif],['Titulación',tc.titulacion],['Colegio oficial',[tc.colegio,tc.colegiado?'Nº '+tc.colegiado:''].filter(Boolean).join(' · ')],['Dirección',[tc.dir,[tc.cp,tc.pob].filter(Boolean).join(' '),tc.prov?'('+tc.prov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[tc.tel,tc.movil].filter(Boolean).join(' · ')],['Email',tc.email]]);
   const altoPx=Math.round((+F.alto||9.5)*37.8);
   const imgRun=(im,maxW,maxH)=>{let w=maxW,h=w*im.h/im.w;if(h>maxH){h=maxH;w=h*im.w/im.h}return new d.ImageRun({data:b64(im.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})};
-  const grid=(arr,def)=>{const per=+F.porFila||2,cw=Math.floor(W/per),mw=Math.floor(cw/15)-14,rows=[];
+  const grid=(arr)=>{const per=+F.porFila||2,cw=Math.floor(W/per),mw=Math.floor(cw/15)-14,rows=[];
     for(let i=0;i<arr.length;i+=per){const cs=[];
       for(let j=0;j<per;j++){const im=arr[i+j];
-        const cap=im?(im.pie||(def?def+' '+(i+j+1):'')):'';
-        cs.push(cell(im?[new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[imgRun(im,mw,altoPx)]}),...(cap?pp(cap,{s:sz-2,al:AL.CENTER}):[])]:[new d.Paragraph('')],cw))}
+        cs.push(cell(im?[new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[imgRun(im,mw,altoPx)]}),...pp(capFoto(im,i+j),{s:sz-2,al:AL.CENTER})]:[new d.Paragraph('')],cw))}
       rows.push(row(cs))}
     return table(rows,Array(per).fill(cw),noB)};
   if(e.plano){kids.push(title('PLANO DE SITUACIÓN',true));
     kids.push(new d.Paragraph({alignment:AL.CENTER,spacing:{before:80,after:40},children:[imgRun(e.plano,Math.floor(W/15)-12,Math.round(altoPx*1.3))]}));
     if(e.planoPie)kids.push(...pp(e.planoPie,{s:sz-2,al:AL.CENTER}))}
   const fo=e.fachadas||[];
-  if(fo.length){kids.push(title('FOTOGRAFÍAS',!e.plano));kids.push(grid(fo,'Fachada'))}
+  if(fo.length){kids.push(title('FOTOGRAFÍAS',!e.plano));kids.push(grid(fo))}
   const fp=(e.firmaFecha||hoy()).split('-'),lugar=(e.firmaLugar||'').trim()||(tc.pob||'').trim()||'__________';
   const kp=(t,x={})=>new d.Paragraph({keepNext:!x.last,keepLines:true,alignment:AL.CENTER,spacing:{before:x.before||0,after:x.after||0},children:[tx(t,x)]});
   kids.push(new d.Paragraph({keepNext:true,keepLines:true,spacing:{before:480,after:240},children:[tx(`En ${lugar}, a ${+fp[2]} de ${MESES[+fp[1]-1]} de ${fp[0]}.`)]}));
