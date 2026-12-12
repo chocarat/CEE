@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.4',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
+const VERSION='0.5',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
 const TITULO='CERTIFICADO DE EFICIENCIA ENERGÉTICA';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -80,7 +80,7 @@ const H=()=>C().huecos.find(h=>h.id===view.hid);
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='n'?INS():t==='h'?H():C();
 function getF(ref){if(ref.startsWith('h:'))return C().huecos.find(h=>h.id===ref.slice(2)).fotos;const n=INS();return n[ref]=n[ref]||[]}
 const FT=()=>getF(curRef);
-function normE(e){e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.huecos.forEach(h=>{h.fotos=h.fotos||[]})}
+function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.huecos.forEach(h=>{h.fotos=h.fotos||[]})}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.cees=S.cees||[];S.cees.forEach(normE)}
 function go(name,id,hid){view={name,id,hid};render();scrollTo(0,0)}
 function render(){
@@ -107,6 +107,16 @@ const sl=(k,l,opts,t,x={})=>{const e=target(t),v=e[k]||(x.def||'');return `<div>
 const btnFile=(txt,extra,fn)=>`<label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px;margin-top:6px">${txt}<input type="file" accept="image/*" ${extra} hidden onchange="${fn}"></label>`;
 function planoUI(){const e=C(),im=e.plano;return `<div style="margin:8px 0">${im?`<img src="${im.data}" style="max-width:100%;max-height:220px;display:block;margin:6px 0;border-radius:6px"><input type="text" data-t="o" data-k="planoPie" value="${esc(e.planoPie)}" placeholder="Pie de imagen"><button class="red" onclick="delImg('plano')">✕ Quitar</button>`:''}<div>${btnFile('🖼 '+(im?'Cambiar plano':'Añadir plano'),'',"setImg('plano',this)")}</div></div>`}
 function fachadasUI(){const e=C();return `<div>${e.fachadas.map((im,i)=>`<div class="ph"><img src="${im.data}"><div class="f"><input type="text" id="pief${i}" value="${esc(im.pie)}" placeholder="${esc(capFoto({},i))}" oninput="C().fachadas[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pief${i}')">🎤 Dictar pie</button><button class="sec" onclick="moveFach(${i},-1)">↑</button><button class="sec" onclick="moveFach(${i},1)">↓</button><button class="red" onclick="delFach(${i})">✕</button></div></div>`).join('')}<div>${btnFile('📷 Hacer foto','capture="environment"',"addFach(this)")}${btnFile('🖼 Galería','multiple',"addFach(this)")}</div><p class="mut">La primera foto es la fachada principal.</p></div>`}
+const DOCP=['Documentación del propietario (DNI, nombre, etc.)','Nota simple o escritura','Factura de la luz o boletín de electricidad','Plano de la vivienda'];
+const DOCX=['Facturas de gas u otros suministros','Certificado de eficiencia energética previo','Documentación de reformas','Licencia de obras'];
+function docsUI(){const e=C(),ya=new Set(e.docs.map(x=>x.nombre.toLowerCase()));
+  return (e.docs.length?e.docs.map((x,i)=>`<div class="card" style="padding:8px"><b>${esc(x.nombre)}</b>
+  <div class="grid2"><label class="chk" style="border:0"><input type="checkbox" ${x.sol?'checked':''} onchange="C().docs[${i}].sol=this.checked;save()">Solicitado</label><label class="chk" style="border:0"><input type="checkbox" ${x.apo?'checked':''} onchange="C().docs[${i}].apo=this.checked;save()">Aportado</label></div>
+  <input type="text" placeholder="Observaciones (fecha, nº, estado…)" value="${esc(x.obs)}" oninput="C().docs[${i}].obs=this.value;save()"><button class="red" onclick="delDoc(${i})">✕ Quitar</button></div>`).join(''):'<p class="mut">Sin documentos.</p>')
+  +`<input type="text" id="docNew" list="docList" placeholder="Añadir documento…"><datalist id="docList">${[...DOCP,...DOCX].filter(p=>!ya.has(p.toLowerCase())).map(p=>`<option value="${esc(p)}">`).join('')}</datalist><button onclick="addDoc()">+ Añadir</button><button class="sec" onclick="addDocBase()">Añadir lista habitual</button>`}
+function addDoc(){const v=document.getElementById('docNew').value.trim(),e=C();if(!v)return;if(!e.docs.some(x=>x.nombre.toLowerCase()===v.toLowerCase()))e.docs.push({id:uid(),nombre:v,sol:false,apo:false,obs:''});save();render()}
+function addDocBase(){const e=C();DOCP.forEach(p=>{if(!e.docs.some(x=>x.nombre.toLowerCase()===p.toLowerCase()))e.docs.push({id:uid(),nombre:p,sol:false,apo:false,obs:''})});save();render()}
+function delDoc(i){if(confirm('¿Quitar este documento de la lista?')){C().docs.splice(i,1);save();render()}}
 function vCEE(){const e=C();
   return `<div class="card"><h3>Expediente</h3>${fl('nombre','Nº de expediente')}</div>
   <div class="card"><h3>Peticionario</h3>
@@ -121,6 +131,7 @@ function vCEE(){const e=C();
   <div class="grid2">${fl('poblacion','Población')}${fl('provincia','Provincia')}</div>
   ${fl('refCat','Referencia catastral')}
   ${sl('tipo','Tipo',L.tipo,'o',{rr:1})}</div>
+  <div class="card"><h3>Documentación</h3><p class="mut">Marca si el documento está solicitado y/o aportado. Aparece en la hoja resumen del Word.</p>${docsUI()}</div>
   <div class="card"><h3>Plano de situación</h3>${planoUI()}</div>
   <div class="card"><h3>Fotografías</h3>${fachadasUI()}</div>
   <div class="card"><h3>Firma del certificado</h3><div class="grid2">${fl('firmaLugar','Lugar',{ph:(S.studio.tec||{}).pob||'Población'})}${fl('firmaFecha','Fecha',{type:'date'})}</div><p class="mut">Si dejas el lugar vacío se usa la población del técnico (Ajustes). Si dejas la fecha vacía se usa la del día en que generes el Word.</p></div>
@@ -333,6 +344,9 @@ async function generar0(e,dirOk){
   if(cab.length)kids.push(table(cab.map(([k,v])=>row([cell(pp(k,{b:true,c:fc,after:0}),c1,{fill}),cell(pp(v,{b:true,after:0}),W-c1)])),[c1,W-c1]));
   kv('DATOS DEL PETICIONARIO',[['Nombre / razón social',e.titular],['CIF/NIF',e.nif],['Dirección',dirPet(e)],['Teléfono',e.ttel],['Email',e.temail]]);
   kv('EDIFICIO / ELEMENTO OBJETO DEL CERTIFICADO',[['Dirección',dirLarga(e)],['Referencia catastral',e.refCat],['Tipo',e.tipo]]);
+  if((e.docs||[]).length){kids.push(title('DOCUMENTACIÓN'));const cw=[3900,1200,1200,W-6300],hd=(t,w)=>cell(pp(t,{b:true,c:fc,after:0,al:AL.CENTER}),w,{fill});
+    kids.push(table([row([cell(pp('Documento',{b:true,c:fc,after:0}),cw[0],{fill}),hd('Solicitado',cw[1]),hd('Aportado',cw[2]),cell(pp('Observaciones',{b:true,c:fc,after:0}),cw[3],{fill})]),
+      ...e.docs.map(x=>row([cell(pp(x.nombre,{after:0}),cw[0]),cell(pp(x.sol?'Sí':'–',{after:0,al:AL.CENTER}),cw[1]),cell(pp(x.apo?'Sí':'–',{after:0,al:AL.CENTER}),cw[2]),cell(pp(x.obs||'',{after:0}),cw[3])]))],cw))}
   kv('TÉCNICO CERTIFICADOR',[['Técnico',tc.nombre],['CIF/NIF',tc.nif],['Titulación',tc.titulacion],['Colegio oficial',[tc.colegio,tc.colegiado?'Nº '+tc.colegiado:''].filter(Boolean).join(' · ')],['Dirección',[tc.dir,[tc.cp,tc.pob].filter(Boolean).join(' '),tc.prov?'('+tc.prov+')':''].filter(Boolean).join(' - ')],['Teléfonos',[tc.tel,tc.movil].filter(Boolean).join(' · ')],['Email',tc.email]]);
   const altoPx=Math.round((+F.alto||9.5)*37.8);
   const imgRun=(im,maxW,maxH)=>{let w=maxW,h=w*im.h/im.w;if(h>maxH){h=maxH;w=h*im.w/im.h}return new d.ImageRun({data:b64(im.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})};
