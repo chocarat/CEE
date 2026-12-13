@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.8',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
+const VERSION='2.0',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
 const TITULO='CERTIFICADO DE EFICIENCIA ENERGÉTICA';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -73,17 +73,31 @@ let S,view={name:'home'},T,curRef='';
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('cee',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
 const kvSet=async(k,v)=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r()})};
-const save=()=>{xTouch();clearTimeout(T);T=setTimeout(async()=>{await kvSet('state',S);autoCopia()},300);xSoon()};
+const DIRTY=new Set();
+const save=()=>{xTouch();if(view.id)DIRTY.add(view.id);clearTimeout(T);T=setTimeout(persist,300);xSoon()};
+const STUBK=['id','nombre','color','tipo','titular','tipoVia','via','numero','piso','cp','poblacion','provincia','mod'];
+function stubOf(e){if(e.stub)return e;const s={stub:true,nF:(e.huecos||[]).length};STUBK.forEach(k=>{if(e[k]!==undefined)s[k]=e[k]});return s}
+const idxState=()=>({...S,cees:S.cees.map(stubOf)});
+let persBusy=Promise.resolve();
+function persist(){persBusy=persBusy.then(async()=>{for(const id of [...DIRTY]){const e=S.cees.find(x=>x.id===id);if(e&&!e.stub)await kvSet('e:'+id,e);DIRTY.delete(id)}await kvSet('state',idxState());autoCopia()}).catch(er=>console.error(er));return persBusy}
+async function fullOf(id){const e=S.cees.find(x=>x.id===id);if(e&&!e.stub)return e;const r=await kvGet('e:'+id);if(r){normE(r);return r}return null}
+async function cargar(id){const i=S.cees.findIndex(x=>x.id===id);if(i<0)return false;if(!S.cees[i].stub)return true;let r=await kvGet('e:'+id);
+  if(!r&&DIR){try{if(await xPerm()){const d=await xDir();const fh=await d.getFileHandle('cee-'+id+'.json');const o=JSON.parse(await(await fh.getFile()).text());r=o.cee}}catch(_){}}
+  if(!r){alert('No se encuentran en este dispositivo los datos de este CEE. Pulsa «Sincronizar con la carpeta» en Inicio para traerlos desde Intercambio.');return false}
+  normE(r);S.cees[i]=r;return true}
+async function descargar(){await persist();S.cees=S.cees.map(e=>(e.stub||e.id===view.id)?e:stubOf(e))}
+async function migrar(){let ch=false;for(let i=0;i<S.cees.length;i++){const e=S.cees[i];if(!e.stub){delete e.bandeja;await kvSet('e:'+e.id,e);S.cees[i]=stubOf(e);ch=true}}if(ch)await kvSet('state',idxState())}
+async function adoptar(){const keep=[];let falta=0;for(const e of S.cees){if(!e.stub){delete e.bandeja;await kvSet('e:'+e.id,e);keep.push(stubOf(e))}else if(await kvGet('e:'+e.id))keep.push(e);else falta++}S.cees=keep;DIRTY.clear();if(falta)alert(falta+' CEE de esa copia no traen sus datos (es una copia automática). Pulsa «Sincronizar con la carpeta» para traerlos desde Intercambio.')}
 const C=()=>S.cees.find(x=>x.id===view.id);
 const INS=()=>{const e=C();if(!e.insp)e.insp={fecha:hoy()};return e.insp};
 const H=()=>C().huecos.find(h=>h.id===view.hid);
 const target=t=>t==='s'?S.studio:t==='t'?S.studio.tec:t==='f'?S.fmt:t==='n'?INS():t==='h'?H():C();
 function getF(ref){if(ref==='x')return C().fachadas;if(ref.startsWith('h:'))return C().huecos.find(h=>h.id===ref.slice(2)).fotos;const n=INS();return n[ref]=n[ref]||[]}
 const FT=()=>getF(curRef);
-function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.huecos.forEach(h=>{h.fotos=h.fotos||[]});e.bandeja=e.bandeja||[];e.mod=e.mod||0}
-function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.cees=S.cees||[];S.cees.forEach(normE)}
+function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.huecos.forEach(h=>{h.fotos=h.fotos||[]});e.mod=e.mod||0}
+function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.cees=S.cees||[];S.cees.forEach(e=>{if(!e.stub)normE(e)})}
 const locRef=r=>{if(r==='x')return 'fachada';if(r.startsWith('h:')){const h=C().huecos.find(x=>x.id===r.slice(2));return h?['hueco',h.tipo,h.fachada,h.orient].filter(Boolean).join('_'):'hueco'}return({acsFotos:'acs',elecFotos:'electricidad',renFotos:'instalacion'})[r]||''};
-const bandejaBtn=r=>(C().bandeja||[]).length?`<button class="sec" style="margin-top:6px" onclick="abrirBandeja('${r}')">📥 Bandeja (${C().bandeja.length})</button>`:'';
+const bandejaBtn=r=>'';
 const kvDel=async k=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>r()})};
 const pendIds=()=>{try{return JSON.parse(localStorage.getItem('cee_pf')||'[]')}catch(_){return[]}};
 const setPend=a=>localStorage.setItem('cee_pf',JSON.stringify(a));
@@ -111,7 +125,7 @@ async function btnPend(){const n=await volcarPendientes();if(n<0)alert('No se pu
 function avisoPend(){const n=pendIds().length;return n?`<div class="card" style="border-left:5px solid #b3261e"><b>${n} foto${n>1?'s':''} original${n>1?'es':''} pendiente${n>1?'s':''} de guardar</b><p class="mut">Se guardarán en la carpeta del informe en cuanto concedas permiso.</p><button onclick="btnPend()">Guardar ahora</button></div>`:''}
 async function abrirRafaga(ref){
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){alert('Este navegador no permite usar la cámara dentro de la app. Usa Hacer foto o Galería.');return}
-  const e=C();const loc=locRef(ref);e.bandeja=e.bandeja||[];
+  const e=C();const loc=locRef(ref);BAND=[];
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}},audio:false})}
   catch(er){alert('No se pudo abrir la cámara: '+(er.message||er));return}
@@ -126,24 +140,21 @@ async function abrirRafaga(ref){
       if(!blob){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
       const f=new File([blob],'foto.jpg',{type:blob.type||'image/jpeg',lastModified:Date.now()});
       await guardarOriginales([f],e,loc,true);
-      const r=await reduce(f,1600,'image/jpeg');const it={id:uid(),...r,pie:''};e.bandeja.push(it);nuevas.push(it.id);save();n++;
+      const r=await reduce(f,1280,'image/jpeg');const it={id:uid(),...r,pie:''};BAND.push(it);nuevas.push(it.id);n++;
       ov.querySelector('#rafn').textContent=n+(n===1?' foto':' fotos')}
     catch(er){alert('Error al hacer la foto: '+(er.message||er))}
     b.style.opacity='1';busy=false}}
-let TRAYREF=null;
-function abrirBandeja(ref,sel){
-  const e=C();TRAYREF=ref;const nuevas=new Set(sel||[]);const old=document.getElementById('tray');if(old)old.remove();
+let TRAYREF=null,BAND=[];
+function abrirBandeja(ref){
+  TRAYREF=ref;const old=document.getElementById('tray');if(old)old.remove();
   const ov=document.createElement('div');ov.id='tray';ov.className='ann';ov.style.cssText='background:#f2f4f7;display:block;overflow:auto;padding:12px 12px 90px';
-  ov.innerHTML=`<h3>Bandeja de fotos (${e.bandeja.length})</h3><p class="mut">Marca las fotos que quieras añadir a esta ficha. Los originales ya están guardados en la carpeta. Las que no uses quedan en la bandeja para otras fichas.</p>${e.bandeja.map(b=>`<label class="ph" style="display:flex;align-items:center"><input type="checkbox" data-id="${b.id}" style="width:28px;height:28px;flex:0 0 auto" ${nuevas.has(b.id)?'checked':''}><img src="${b.data}" style="width:130px"></label>`).join('')||'<p>La bandeja está vacía.</p>'}<div style="position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003"><button onclick="bandejaAdd()">Añadir marcadas a la ficha</button><button class="sec" onclick="bandejaQuitar()">Quitar marcadas</button><button class="sec" onclick="cerrarBandeja()">Cerrar</button></div>`;
+  ov.innerHTML=`<h3>Ráfaga terminada: ${BAND.length} fotos</h3><p class="mut">Los originales ya están guardados en la carpeta. Marca las fotos que quieras añadir a esta ficha. Las que no marques no se guardan en la app (siguen en la carpeta).</p>${BAND.map(b=>`<label class="ph" style="display:flex;align-items:center"><input type="checkbox" data-id="${b.id}" style="width:28px;height:28px;flex:0 0 auto"><img src="${b.data}" style="width:130px"></label>`).join('')}<div style="position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003"><button onclick="bandejaAdd()">Añadir marcadas a la ficha</button><button class="sec" onclick="cerrarBandeja()">Terminar</button></div>`;
   document.body.appendChild(ov)}
 const bandejaSel=()=>[...document.querySelectorAll('#tray input[type=checkbox]:checked')].map(x=>x.dataset.id);
-function cerrarBandeja(){const t=document.getElementById('tray');if(t)t.remove();render()}
-function bandejaAdd(){const e=C(),ids=bandejaSel();if(!ids.length){toast('Marca alguna foto');return}const dest=getF(TRAYREF);
-  ids.forEach(id=>{const i=e.bandeja.findIndex(x=>x.id===id);if(i>=0){const r={...e.bandeja[i]};delete r.id;r.pie='';dest.push(r);e.bandeja.splice(i,1)}});
+function cerrarBandeja(){const t=document.getElementById('tray');if(t)t.remove();BAND=[];render()}
+function bandejaAdd(){const ids=bandejaSel();if(!ids.length){toast('Marca alguna foto');return}const dest=getF(TRAYREF);
+  ids.forEach(id=>{const it=BAND.find(x=>x.id===id);if(it){const r={...it};delete r.id;r.pie='';dest.push(r)}});
   save();cerrarBandeja();toast('✔ '+ids.length+' foto'+(ids.length>1?'s':'')+' añadida'+(ids.length>1?'s':'')+' a la ficha')}
-function bandejaQuitar(){const e=C(),ids=bandejaSel();if(!ids.length){toast('Marca alguna foto');return}
-  if(!confirm('¿Quitar '+ids.length+' foto(s) de la bandeja? Los originales siguen en la carpeta.'))return;
-  e.bandeja=e.bandeja.filter(x=>!ids.includes(x.id));save();abrirBandeja(TRAYREF)}
 
 const XDIR='Intercambio';let XT=null,xBusy=false;
 const xName=e=>'cee-'+e.id+'.json';
@@ -163,20 +174,22 @@ async function sincronizar(silent){
     for await(const [n,h] of d.entries()){if(h.kind!=='file'||!/^cee-.+\.json$/.test(n))continue;
       try{const o=JSON.parse(await(await h.getFile()).text());const r=o.cee;if(!r||!r.id)continue;seen.add(r.id);
         const i=S.cees.findIndex(x=>x.id===r.id);
-        if(i<0){S.cees.push(r);nu++}
-        else{const l=S.cees[i],rm=r.mod||0,lm=l.mod||0;
-          if(rm>lm){S.cees[i]=r;ac++}
-          else if(rm<lm){await xWriteObra(l);su++}
+        if(i<0){await kvSet('e:'+r.id,r);S.cees.push(stubOf(r));nu++}
+        else{const l=S.cees[i],rm=r.mod||0,lm=l.mod||0;const falta=l.stub&&!(await kvGet('e:'+l.id));
+          if(rm>lm||falta){if(view.id===r.id){normE(r);S.cees[i]=r;DIRTY.add(r.id)}else{await kvSet('e:'+r.id,r);S.cees[i]=stubOf(r)}ac++}
+          else if(rm<lm){const fl=await fullOf(l.id);if(fl){await xWriteObra(fl);su++}}
           else ig++}}catch(_){}}
-    for(const e of S.cees)if(!seen.has(e.id)){await xWriteObra(e);su++}
-    norm();await kvSet('state',S);
+    for(const e of [...S.cees])if(!seen.has(e.id)){const fl=await fullOf(e.id);if(fl){await xWriteObra(fl);su++}}
+    norm();await persist();
     if(nu||ac||!silent){render();toast('🔄 Sincronizado · nuevos: '+nu+' · actualizados desde la carpeta: '+ac+' · enviados a la carpeta: '+su+' · sin cambios: '+ig)}}
   catch(e){if(!silent)alert('Error al sincronizar: '+(e.message||e))}
   xBusy=false}
 async function xBorrar(id){if(!xOn())return;try{if(!await xPerm())return;const d=await xDir();await d.removeEntry('cee-'+id+'.json')}catch(_){}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(XT);xWriteCur()}else sincronizar(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(XT);xWriteCur();persist()}else sincronizar(true)});
 function abrirGuia(){window.open('guia.pdf','_blank')}
-function go(name,id,hid){view={name,id,hid};render();scrollTo(0,0)}
+function go(name,id,hid){
+  if(id&&name!=='home'){const e=S.cees.find(x=>x.id===id);if(e&&e.stub){cargar(id).then(ok=>{if(ok){view={name,id,hid};render();scrollTo(0,0)}});return}}
+  view={name,id,hid};render();scrollTo(0,0);if(name==='home')descargar()}
 function render(){
   $('#app').innerHTML=avisoPend()+({home:vHome,cee:vCEE,insp:vInsp,hueco:vHueco,ajustes:vAjustes,acerca:vAcerca})[view.name]();
   $('#tt').textContent=({home:'CEE',cee:'Datos generales',insp:'Inspección',hueco:'Hueco',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
@@ -240,7 +253,7 @@ function phUI(ref,label){const fs=getF(ref);const q="'"+ref+"'";
   <button style="margin-top:6px" onclick="abrirRafaga(${q})">📸 Ráfaga</button>${bandejaBtn(ref)}</div>
   ${fs.map((f,i)=>`<div class="ph"><img src="${f.data}"><div class="f"><input type="text" id="pie_${ref}_${i}" placeholder="Pie de foto" value="${esc(f.pie)}" oninput="getF(${q})[${i}].pie=this.value;save()"><button class="sec" onclick="dictar('pie_${ref}_${i}')">🎤 Dictar pie</button>
   <button onclick="editF(${q},${i})">✏ Marcar</button>${f.orig?`<button class="sec" onclick="restF(${q},${i})">↺ Original</button>`:''}<button class="sec" onclick="moveFotoRef(${q},${i},-1)">↑</button><button class="sec" onclick="moveFotoRef(${q},${i},1)">↓</button><button class="red" onclick="delFotoRef(${q},${i})">✕</button></div></div>`).join('')}</div>`}
-async function addFotosRef(ref,inp){try{const fl=[...inp.files];await guardarOriginales(fl,C(),locRef(ref));for(const f of fl){const r=await reduce(f,1600,'image/jpeg');getF(ref).push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
+async function addFotosRef(ref,inp){try{const fl=[...inp.files];await guardarOriginales(fl,C(),locRef(ref));for(const f of fl){const r=await reduce(f,1280,'image/jpeg');getF(ref).push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
 function delFotoRef(ref,i){getF(ref).splice(i,1);save();render()}
 function moveFotoRef(ref,i,d){const f=getF(ref),j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
 function editF(ref,i){curRef=ref;editFoto(i)}
@@ -355,7 +368,7 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por CEE (nº de expediente)</label>
   <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="guardarOrig" ${f.guardarOrig!==false?'checked':''}>Guardar también las fotos originales (alta resolución) en la subcarpeta «Fotos»</label>
   <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="intercambio" ${f.intercambio!==false?'checked':''}>Intercambio de CEE con la carpeta (subcarpeta «Intercambio») para compartirlos con otros dispositivos</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se descargan.</p>'}</div>
-  <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «cee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('cee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
+  <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «cee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso; guarda los ajustes y la lista de CEE (los datos de cada CEE están en su archivo de la subcarpeta Intercambio). Última: '+esc(localStorage.getItem('cee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>CEE · Toma de datos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
   <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, ficha de inspección, huecos, fotos, copias de seguridad y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#2f7a4d;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
@@ -363,12 +376,12 @@ function vAcerca(){return `<div class="card" style="text-align:center"><img src=
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
   <button class="sec" onclick="go('ajustes')">Volver</button>`}
-function nuevoCEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],fachadas:[],huecos:[],mod:Date.now()};S.cees.push(e);save();go('cee',e.id)}
-function delCEE(){if(confirm('¿Borrar este CEE y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.cees=S.cees.filter(o=>o.id!==id);xBorrar(id);save();go('home')}}
-async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.85),w,h}}
+function nuevoCEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],fachadas:[],huecos:[],mod:Date.now()};normE(e);S.cees.push(e);DIRTY.add(e.id);save();go('cee',e.id)}
+function delCEE(){if(confirm('¿Borrar este CEE y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.cees=S.cees.filter(o=>o.id!==id);xBorrar(id);kvDel('e:'+id);DIRTY.delete(id);save();go('home')}}
+async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.8),w,h}}
 async function setImg(k,inp){const f=inp.files[0];if(!f)return;try{const r=await reduce(f,1800,'image/jpeg');C()[k]=r;save();render()}catch(e){alert('Error con la imagen: '+e.message)}inp.value=''}
 function delImg(k){delete C()[k];save();render()}
-async function addFach(inp){try{const fl=[...inp.files];await guardarOriginales(fl,C(),'fachada');for(const f of fl){const r=await reduce(f,1600,'image/jpeg');r.pie='';C().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
+async function addFach(inp){try{const fl=[...inp.files];await guardarOriginales(fl,C(),'fachada');for(const f of fl){const r=await reduce(f,1280,'image/jpeg');r.pie='';C().fachadas.push(r)}}catch(e){alert('Error con la imagen: '+e.message)}inp.value='';save();render()}
 function delFach(i){C().fachadas.splice(i,1);save();render()}
 function moveFach(i,d){const f=C().fachadas,j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
 async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await reduce(f,500,'image/png');S.studio.logo=r.data;S.studio.lw=r.w;S.studio.lh=r.h;save();render()}
@@ -377,12 +390,12 @@ function delLogo(i){C().logos.splice(i,1);save();render()}
 function exportarCEE(){const o=C();dl(new Blob([JSON.stringify({tipo:'cee',version:2,cee:o})],{type:'application/json'}),'cee-'+(o.nombre||'sin-nombre').replace(/[^\w.-]+/g,'_')+'.json')}
 async function importarCEE(inp){let n=0,u=0;try{for(const f of inp.files){const d=JSON.parse(await f.text());const lista=d.tipo==='cee'?[d.cee]:(d.tipo==='cees'?d.cees:null);
   if(!lista){alert('«'+f.name+'» no es un archivo de CEE. Para copias de seguridad usa Ajustes › Importar.');continue}
-  for(const ob of lista){const ex=S.cees.find(x=>x.id===ob.id);
+  for(const ob of lista){let ex=S.cees.find(x=>x.id===ob.id);if(ex&&ex.stub){const fx=await fullOf(ex.id);if(fx){S.cees[S.cees.indexOf(ex)]=fx;ex=fx}}DIRTY.add(ob.id);
     if(ex){if(!confirm('El CEE «'+(ex.nombre||dirCorta(ex))+'» ya existe. ¿Actualizar los datos generales con los del archivo?'))continue;
       const keepI=ex.insp,keepH=ex.huecos;Object.assign(ex,ob);
       const hayNuevo=(ob.insp&&Object.keys(ob.insp).length>1)||(ob.huecos&&ob.huecos.length);
       if(!(hayNuevo&&confirm('El archivo trae datos de inspección. Aceptar: usar los del archivo. Cancelar: conservar los de este dispositivo.'))){ex.insp=keepI;ex.huecos=keepH}u++}
-    else{S.cees.push(ob);n++}}}}
+    else{delete ob.bandeja;S.cees.push(ob);n++}}}}
   catch(e){alert('Archivo no válido: '+e.message)}
   inp.value='';norm();save();render();if(n||u)alert('CEE añadidos: '+n+' · actualizados: '+u)}
 async function elegirCarpeta(){
@@ -397,10 +410,10 @@ async function guardarEnCarpeta(blob,name,e){
   const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();
   return DIR.name+(sub?'/'+d.name:'')+'/'+name}
 function dl(blob,name){const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
-async function copiaEnCarpeta(nombre){
+async function copiaEnCarpeta(nombre,obj){
   if(!DIR)return null;
   const fh=await DIR.getFileHandle(nombre,{create:true});const w=await fh.createWritable();
-  await w.write(new Blob([JSON.stringify(S)],{type:'application/json'}));await w.close();
+  await w.write(new Blob([JSON.stringify(obj||idxState())],{type:'application/json'}));await w.close();
   localStorage.setItem('cee_ultimaCopia',new Date().toLocaleString('es-ES'));return DIR.name+'/'+nombre}
 async function autoCopia(forzar){
   if(!DIR)return;
@@ -410,16 +423,17 @@ async function autoCopia(forzar){
     await copiaEnCarpeta('cee-autocopia.json');localStorage.setItem('cee_ultimaCopiaMs',Date.now())}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoCopia()});
 async function exportar(){
+  const full=[];for(const e of S.cees){const f=await fullOf(e.id);if(f)full.push(f)}const obj={...idxState(),cees:full};
   const n='cee-backup-'+new Date().toISOString().slice(0,10)+'.json';
-  if(DIR&&await permisoDir()){try{const r=await copiaEnCarpeta(n);alert('✔ Copia guardada en: '+r);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se descargará.')}}
-  dl(new Blob([JSON.stringify(S)],{type:'application/json'}),n)}
+  if(DIR&&await permisoDir()){try{const r=await copiaEnCarpeta(n,obj);alert('✔ Copia guardada en: '+r);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se descargará.')}}
+  dl(new Blob([JSON.stringify(obj)],{type:'application/json'}),n)}
 async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();if(/^\s*\{\s*"tipo"\s*:\s*"cees?"/.test(t)){alert('Este archivo es de un CEE. Impórtalo desde Inicio › Importar CEE.');inp.value='';return}
-  if(confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(t);norm();await kvSet('state',S);go('home')}}}
+  if(confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(t);await adoptar();norm();await persist();go('home')}}}
 const b64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
 function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
 async function loadDocx(){for(const u of ['https://unpkg.com/docx@9/dist/index.iife.js','https://cdn.jsdelivr.net/npm/docx@9/dist/index.iife.js']){try{await loadScript(u);if(typeof docx!=='undefined')return}catch(_){}}throw new Error('No se pudo cargar la librería docx (¿sin conexión?)')}
 async function generarWord(id,btn){const t=btn.textContent;btn.textContent='Generando…';
-  const e=S.cees.find(x=>x.id===id);
+  const e=await fullOf(id);if(!e){alert('No se encuentran los datos de este CEE.');btn.textContent=t;return}
   try{if(typeof docx==='undefined')await loadDocx();const dirOk=DIR?await permisoDir():false;await generar0(e,dirOk)}catch(err){alert('Error al generar: '+(err&&err.message||err)+'\n'+((err&&err.stack)||'').slice(0,300))}
   btn.textContent=t}
 async function generar0(e,dirOk){
@@ -527,6 +541,6 @@ async function generar0(e,dirOk){
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}
   dl(blob,name)}
 window.addEventListener('unhandledrejection',e=>alert('Error: '+(e.reason&&e.reason.message||e.reason)));
-(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},cees:[]};norm();render();sincronizar(true);
+(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null,tec:{}},cees:[]};norm();await migrar();render();sincronizar(true);
  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')})();
 </script></body></html>
