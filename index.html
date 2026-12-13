@@ -32,7 +32,7 @@ button.sec{background:#e3e8ef;color:#2f7a4d}button.red{background:#b3261e}button
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sub{color:#2f7a4d;font-weight:600;margin:14px 0 2px;border-bottom:1px solid #eee}
 .bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003}
 </style></head><body>
-<header class="top"><h1 id="tt">CEE</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
+<header class="top"><h1 id="tt">CEE</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="abrirGuia()" title="Ayuda" aria-label="Ayuda">?</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
 <main id="app"></main>
 <script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
 <script>
@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='0.6.1',FECHA_V='12/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
+const VERSION='0.7',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
 const TITULO='CERTIFICADO DE EFICIENCIA ENERGÉTICA';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -82,6 +82,7 @@ function getF(ref){if(ref.startsWith('h:'))return C().huecos.find(h=>h.id===ref.
 const FT=()=>getF(curRef);
 function normE(e){e.docs=e.docs||[];e.logos=e.logos||[];e.fachadas=e.fachadas||[];e.huecos=e.huecos||[];e.huecos.forEach(h=>{h.fotos=h.fotos||[]})}
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.studio=S.studio||{};S.studio.tec=S.studio.tec||{};S.cees=S.cees||[];S.cees.forEach(normE)}
+function abrirGuia(){window.open('guia.pdf','_blank')}
 function go(name,id,hid){view={name,id,hid};render();scrollTo(0,0)}
 function render(){
   $('#app').innerHTML=({home:vHome,cee:vCEE,insp:vInsp,hueco:vHueco,ajustes:vAjustes,acerca:vAcerca})[view.name]();
@@ -261,6 +262,7 @@ function vAjustes(){const s=S.studio,t=s.tec,f=S.fmt;
   <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «cee-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('cee_ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:${VERDE};padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
 function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>CEE · Toma de datos</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
+  <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, ficha de inspección, huecos, fotos, copias de seguridad y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#2f7a4d;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
   <div class="card"><h3>Información</h3><p>Aplicación web para la toma de datos in situ del Certificado de Eficiencia Energética de edificios existentes y para generar un documento Word de apoyo.</p>
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
   <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
