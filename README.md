@@ -62,7 +62,7 @@ En Chrome, abre la dirección y pulsa **Instalar** en la barra de direcciones (o
 | `sw.js` | Funcionamiento sin conexión |
 | `manifest.json` | Datos de instalación e iconos |
 | `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Iconos |
-| `guia.pdf` | Guía de uso (botón de la guía en «Acerca de») |
+| `guia.pdf` | Guía de uso (botón ? de la app) |
 
 ## Historial de versiones
 ### v2.0
