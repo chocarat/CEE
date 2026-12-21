@@ -40,7 +40,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:2,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='2.0',FECHA_V='13/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
+const VERSION='2.1',FECHA_V='21/12/2026',AUTOR='Javier Peña Alcalde',VERDE='#2f7a4d';
 const TITULO='CERTIFICADO DE EFICIENCIA ENERGÉTICA';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const DEF='Por defecto';
@@ -207,7 +207,7 @@ function vHome(){
   if(!S.cees.length)h+='<p class="mut">Crea tu primer CEE y revisa antes los Ajustes (⚙): estudio, técnico, logo y formato.</p>';
   S.cees.forEach(e=>{
     h+=`<div class="card" style="border-left:8px solid ${e.color||'#d9d9d9'}"><h3>${esc(e.nombre)||'(sin nº de expediente)'}</h3><div class="mut">${esc(dirLarga(e))}</div><div class="mut">${esc(e.tipo)}${e.titular?' · '+esc(e.titular):''}</div>
-    <button onclick="go('cee','${e.id}')">Datos generales</button><button onclick="go('insp','${e.id}')">🔍 Inspección</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
+    <button onclick="go('cee','${e.id}')">Datos generales</button><button onclick="go('insp','${e.id}')">🔍 Inspección</button><button class="sec" onclick="vistaPrevia('${e.id}',this)">👁 Vista previa</button><button class="sec" onclick="generarWord('${e.id}',this)">📄 Generar Word</button></div>`});
   return h}
 const fl=(k,l,x={})=>{const t=x.t||'o',e=target(t),id=x.list?'dl_'+t+k:'';return `<div><label>${l}</label><input type="${x.type||'text'}" ${x.type==='number'?'step="any" inputmode="decimal"':''} data-t="${t}" data-k="${k}" value="${esc(e[k])}" ${id?`list="${id}"`:''} ${x.ph?`placeholder="${esc(x.ph)}"`:''}>${id?`<datalist id="${id}">${x.list.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</div>`};
 const sl=(k,l,opts,t,x={})=>{const e=target(t),v=e[k]||(x.def||'');return `<div><label>${l}</label><select data-t="${t}" data-k="${k}" ${x.rr?'data-rr="1"':''}>${x.def?'':'<option value=""></option>'}${opts.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`};
@@ -245,7 +245,7 @@ function vCEE(){const e=C();
   <div class="card"><h3>Documento Word</h3><label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${e.color||'#d9d9d9'}">
   <h3 style="margin-top:14px">Logos de este CEE (cabecera, derecha)</h3>${e.logos.map((l,i)=>`<div class="lg"><img src="${l.data}"><button class="red" onclick="delLogo(${i})">✕</button></div>`).join('')}
   <label>Añadir logos</label><input type="file" accept="image/*" multiple onchange="addLogos(this)"><p class="mut">El logo del estudio (izquierda) se configura en Ajustes.</p></div>
-  <button class="sec" onclick="go('home')">Volver</button><button onclick="go('insp','${e.id}')">🔍 Inspección</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button><button class="sec" onclick="exportarCEE()">📤 Exportar CEE</button><button class="red" onclick="delCEE()">Borrar CEE</button>`}
+  <button class="sec" onclick="go('home')">Volver</button><button onclick="go('insp','${e.id}')">🔍 Inspección</button><button class="sec" onclick="vistaPrevia('${e.id}',this)">👁 Vista previa</button><button onclick="generarWord('${e.id}',this)">📄 Generar Word</button><button class="sec" onclick="exportarCEE()">📤 Exportar CEE</button><button class="red" onclick="delCEE()">Borrar CEE</button>`}
 function phUI(ref,label){const fs=getF(ref);const q="'"+ref+"'";
   return `<div style="margin-top:6px"><b>${label}</b> (${fs.length})<div>
   <label style="display:inline-block;background:${VERDE};color:#fff;padding:10px 13px;border-radius:8px;margin-top:6px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotosRef(${q},this)"></label>
@@ -374,7 +374,8 @@ function vAcerca(){return `<div class="card" style="text-align:center"><img src=
   <div class="card"><h3>Ayuda</h3><p>Guía de uso de la aplicación: instalación, ajustes, ficha de inspección, huecos, fotos, copias de seguridad y problemas frecuentes.</p><a href="guia.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;background:#2f7a4d;color:#fff;padding:13px;border-radius:8px;text-decoration:none;font-size:16px">📖 Abrir la guía de uso (PDF)</a></div>
   <div class="card"><h3>Información</h3><p>Aplicación web para la toma de datos in situ del Certificado de Eficiencia Energética de edificios existentes y para generar un documento Word de apoyo.</p>
   <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
-  <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
+  <div class="card"><h3>Aviso</h3><p>Esta aplicación se ha creado para uso personal de su autor y se publica tal cual, sin garantía de ningún tipo. Quien la utilice lo hace bajo su exclusiva responsabilidad. El autor no responde de los daños, pérdidas de datos o perjuicios derivados de su uso, ni de la exactitud de los documentos que genera, que debe revisar y firmar el técnico competente. No sustituye al criterio profesional ni a la normativa aplicable.</p></div>
+  <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT.</p><h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word y docx-preview (Apache-2.0) para la vista previa. Los logos que añada cada usuario son propiedad de sus titulares.</p></div>
   <button class="sec" onclick="go('ajustes')">Volver</button>`}
 function nuevoCEE(){const e={id:uid(),nombre:'',color:'#d9d9d9',logos:[],fachadas:[],huecos:[],mod:Date.now()};normE(e);S.cees.push(e);DIRTY.add(e.id);save();go('cee',e.id)}
 function delCEE(){if(confirm('¿Borrar este CEE y todos sus datos?\n\nSe borrará también su archivo de la carpeta Intercambio. Si lo tienes en otro dispositivo, bórralo allí también para que no vuelva a aparecer.')){const id=view.id;S.cees=S.cees.filter(o=>o.id!==id);xBorrar(id);kvDel('e:'+id);DIRTY.delete(id);save();go('home')}}
@@ -432,11 +433,32 @@ async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();i
 const b64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
 function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
 async function loadDocx(){for(const u of ['https://unpkg.com/docx@9/dist/index.iife.js','https://cdn.jsdelivr.net/npm/docx@9/dist/index.iife.js']){try{await loadScript(u);if(typeof docx!=='undefined')return}catch(_){}}throw new Error('No se pudo cargar la librería docx (¿sin conexión?)')}
+async function loadPrev(){if(window.__dp)return window.__dp;const lib=window.docx;
+  try{if(typeof JSZip==='undefined'){for(const u of ['https://unpkg.com/jszip@3/dist/jszip.min.js','https://cdn.jsdelivr.net/npm/jszip@3/dist/jszip.min.js']){try{await loadScript(u);if(typeof JSZip!=='undefined')break}catch(_){}}}
+    for(const u of ['https://unpkg.com/docx-preview@0.3/dist/docx-preview.min.js','https://cdn.jsdelivr.net/npm/docx-preview@0.3/dist/docx-preview.min.js']){try{await loadScript(u);if(window.docx&&window.docx.renderAsync)break}catch(_){}}
+    const P=window.docx;if(!P||!P.renderAsync)throw new Error('No se pudo cargar el visor (¿sin conexión?)');window.__dp=P;return P}
+  finally{window.docx=lib}}
+async function vistaPrevia(id,btn){const t=btn.textContent;btn.textContent='Preparando…';
+  try{const e=await fullOf(id);if(!e){alert('No se encuentran los datos de este CEE.');return}
+    if(typeof docx==='undefined')await loadDocx();
+    const r=await generar0(e,false,true);
+    const P=await loadPrev();const old=document.getElementById('prev');if(old)old.remove();
+    const ov=document.createElement('div');ov.id='prev';ov.style.cssText='position:fixed;inset:0;z-index:70;background:#8a8f98;display:flex;flex-direction:column';
+    ov.innerHTML='<div style="display:flex;gap:8px;padding:8px;background:#222;align-items:center"><span style="color:#fff;flex:1;font-size:15px">Vista previa (aproximada)</span><button class="sec" id="pvx" style="margin:0">✕ Cerrar</button><button id="pvg" style="margin:0">Generar Word</button></div><div id="pvs" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom"><div id="pvc"></div></div>';
+    document.body.appendChild(ov);
+    const c=ov.querySelector('#pvc');
+    await P.renderAsync(r.blob,c,null,{inWrapper:true,breakPages:true,ignoreWidth:false,ignoreHeight:false,renderHeaders:true,renderFooters:true,useBase64URL:true});
+    const w=c.querySelector('section.docx'),pw=w?w.offsetWidth:794,k=Math.min(1,(ov.clientWidth-8)/(pw+8));c.style.zoom=k;
+    const wr=c.querySelector('.docx-wrapper');if(wr){wr.style.padding='4px 0 0';wr.style.background='transparent'}
+    ov.querySelector('#pvx').onclick=()=>ov.remove();
+    ov.querySelector('#pvg').onclick=()=>{ov.remove();generarWord(id,btn)}}
+  catch(err){alert('Error en la vista previa: '+(err&&err.message||err))}
+  finally{btn.textContent=t}}
 async function generarWord(id,btn){const t=btn.textContent;btn.textContent='Generando…';
   const e=await fullOf(id);if(!e){alert('No se encuentran los datos de este CEE.');btn.textContent=t;return}
   try{if(typeof docx==='undefined')await loadDocx();const dirOk=DIR?await permisoDir():false;await generar0(e,dirOk)}catch(err){alert('Error al generar: '+(err&&err.message||err)+'\n'+((err&&err.stack)||'').slice(0,300))}
   btn.textContent=t}
-async function generar0(e,dirOk){
+async function generar0(e,dirOk,prev){
   const st=S.studio,tc=st.tec||{},F=S.fmt,d=docx,W=9072,font=F.font,sz=Math.round(F.size*2),AL=d.AlignmentType;
   const fill=(e.color||'#d9d9d9').replace('#','').toUpperCase();
   const lum=parseInt(fill.slice(0,2),16)*.299+parseInt(fill.slice(2,4),16)*.587+parseInt(fill.slice(4,6),16)*.114;
@@ -536,6 +558,7 @@ async function generar0(e,dirOk){
     fr([new d.TextRun({size:fs2,font,color:gris,children:['Página ',d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})])]});
   const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
   const blob=await d.Packer.toBlob(doc);
+  if(prev)return {blob};
   const name=`CEE_${(e.nombre||'edificio').replace(/[^\w.-]+/g,'_')}.docx`;
   if(DIR&&dirOk){try{await volcarPendientes()}catch(_){}}
   if(DIR&&dirOk){try{const ruta=await guardarEnCarpeta(blob,name,e);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(er){alert('No se pudo guardar en la carpeta ('+(er.message||er)+'). Se descargará.')}}

@@ -12,7 +12,8 @@ PWA para tomar datos in situ del Certificado de Eficiencia Energética de edific
 - Anota los huecos uno a uno (ventanas, puertas, lucernarios, escaparates) y calcula la superficie por orientación.
 - Permite marcar las fotos (mano alzada, flecha, círculo, recuadro) y hacer ráfagas de fotos.
 - Genera un Word con los datos y las fotografías para pasarlos después al programa de certificación.
-- Funciona sin conexión una vez instalada. Solo la generación del Word necesita internet, para cargar la librería.
+- Muestra una vista previa en pantalla del documento antes de generar el Word.
+- Funciona sin conexión una vez instalada. Solo la generación del Word y la vista previa necesitan internet, para cargar las librerías.
 - Sincroniza con una carpeta (OneDrive) para trabajar entre móvil y ordenador.
 
 ## Cómo funciona
@@ -30,6 +31,9 @@ Cada **CEE** corresponde a un certificado, con tres tipos: edificio residencial 
 - **Huecos:** tipo, dimensiones, cantidad, marco, vidrio, persiana, fachada y orientación. Se pueden duplicar para los huecos parecidos.
 - **Electricidad:** potencia contratada estimada, con foto del cuadro o de la factura.
 - **Renovables:** fotovoltaica y solar térmica, con sus datos básicos.
+
+### Vista previa
+El botón **Vista previa** (en Inicio y en Datos generales) genera el Word y lo muestra en pantalla, a ancho completo y con zoom, sin guardar ni descargar nada. Desde la vista previa se puede cerrar o generar el Word. Es una representación aproximada: el aspecto exacto es el del archivo .docx abierto en Word.
 
 ### Carga ligera
 La lista de CEE es solo un índice. Los datos completos de cada CEE se cargan al abrirlo y se guardan por separado. Así la app arranca rápido aunque haya muchos certificados con fotos.
@@ -67,6 +71,11 @@ En Chrome, abre la dirección y pulsa **Instalar** en la barra de direcciones (o
 | `guia.pdf` | Guía de uso (botón ? de la app) |
 
 ## Historial de versiones
+### v2.1
+- Vista previa en pantalla del documento antes de generar el Word (botones «Vista previa» junto a «Generar Word»).
+- Aviso de uso en «Acerca de».
+- Guía de uso ilustrada y actualizada.
+
 ### v2.0
 - Registro y ajustes ligeros.
 - Datos de cada CEE cargados al abrirlo y guardados por separado.
@@ -78,4 +87,4 @@ En Chrome, abre la dirección y pulsa **Instalar** en la barra de direcciones (o
 
 ## Autor y licencia
 © 2026 Javier Peña Alcalde. Licencia MIT.
-Usa [docx](https://github.com/dolanmiu/docx) (MIT) para generar el Word.
+Usa [docx](https://github.com/dolanmiu/docx) (MIT) para generar el Word y [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache-2.0) para la vista previa.
